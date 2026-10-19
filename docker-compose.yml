@@ -1,0 +1,17 @@
+# Local AWS (S3) for the upload examples. Floci speaks the AWS APIs on :4566.
+# `pnpm aws:up` starts it and creates the bucket + CORS rules (scripts/setup-s3.mjs).
+services:
+  floci:
+    image: floci/floci:latest
+    ports:
+      - "4566:4566"
+    environment:
+      FLOCI_DEFAULT_REGION: us-east-1
+      # Keep uploaded objects across restarts. `pnpm aws:reset` wipes them.
+      FLOCI_STORAGE_MODE: persistent
+      FLOCI_STORAGE_PERSISTENT_PATH: /app/data
+    volumes:
+      - floci-data:/app/data
+
+volumes:
+  floci-data:

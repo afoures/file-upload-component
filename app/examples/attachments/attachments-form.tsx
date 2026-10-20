@@ -7,7 +7,6 @@ import { UploadIcon } from 'lucide-react'
 import { z } from 'zod'
 
 import { SubmittedValue } from '@/components/examples/example-page'
-import { toastRejections } from '@/components/examples/rejections'
 import { policyFor } from '@/components/examples/upload-policy'
 import { FileUpload } from '@/components/file-upload/file-upload'
 import { FileUploadRows } from '@/components/file-upload/file-upload-lists'
@@ -46,7 +45,6 @@ export function AttachmentsForm() {
               maxFiles={10}
               maxSize={20 * 1024 * 1024}
               onUploadingChange={setUploading}
-              onReject={toastRejections}
             >
               <FileUpload.Dropzone>
                 <UploadIcon aria-hidden className="size-6" />

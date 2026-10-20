@@ -4,7 +4,6 @@ import * as React from 'react'
 import { FormProvider, useForm } from '@conform-to/react/future'
 import { UploadIcon } from 'lucide-react'
 
-import { toastRejections } from '@/components/examples/rejections'
 import { policyFor } from '@/components/examples/upload-policy'
 import { FileUpload } from '@/components/file-upload/file-upload'
 import { FileUploadGrid } from '@/components/file-upload/file-upload-lists'
@@ -37,7 +36,6 @@ export function DocumentsForm({ documents }: { documents: UploadedFile[] }) {
           maxFiles={8}
           maxSize={20 * 1024 * 1024}
           onUploadingChange={setUploading}
-          onReject={toastRejections}
         >
           <FileUpload.Dropzone>
             <UploadIcon aria-hidden className="size-6" />

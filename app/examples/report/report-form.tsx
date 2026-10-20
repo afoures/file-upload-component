@@ -4,7 +4,6 @@ import * as React from 'react'
 import { FormProvider, useForm } from '@conform-to/react/future'
 import { CameraIcon, ImagePlusIcon, PaperclipIcon, UploadIcon, UserIcon } from 'lucide-react'
 
-import { toastRejections } from '@/components/examples/rejections'
 import { policyFor } from '@/components/examples/upload-policy'
 import { FileUpload, useFileUpload } from '@/components/file-upload/file-upload'
 import { FileUploadChips, FileUploadGrid, FileUploadRows } from '@/components/file-upload/file-upload-lists'
@@ -57,7 +56,6 @@ export function ReportForm() {
               accept="image/*"
               maxSize={5 * 1024 * 1024}
               onUploadingChange={trackUploading('avatar')}
-              onReject={toastRejections}
               className="flex-row items-center gap-4"
             >
               <FileUpload.Trigger variant="outline" className="size-16 overflow-hidden rounded-full p-0">
@@ -77,7 +75,6 @@ export function ReportForm() {
               maxFiles={10}
               maxSize={20 * 1024 * 1024}
               onUploadingChange={trackUploading('attachments')}
-              onReject={toastRejections}
             >
               <FileUpload.Dropzone>
                 <UploadIcon aria-hidden className="size-6" />
@@ -101,7 +98,6 @@ export function ReportForm() {
               maxFiles={6}
               maxSize={15 * 1024 * 1024}
               onUploadingChange={trackUploading('photos')}
-              onReject={toastRejections}
             >
               <div className="flex flex-wrap gap-2">
                 <FileUpload.Trigger capture="environment">
@@ -125,13 +121,13 @@ export function ReportForm() {
               accept=".pdf,.txt,.md,application/pdf"
               maxSize={5 * 1024 * 1024}
               onUploadingChange={trackUploading('notes')}
-              onReject={toastRejections}
               className="items-start"
             >
               <FileUploadChips />
               <FileUpload.Trigger variant="link" className="h-auto p-0">
                 <PaperclipIcon aria-hidden /> Attach notes
               </FileUpload.Trigger>
+              <FileUpload.Error />
             </FileUpload.Root>
           </section>
 

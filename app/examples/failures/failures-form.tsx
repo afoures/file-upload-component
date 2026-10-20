@@ -2,10 +2,8 @@
 
 import { FormProvider, useForm } from '@conform-to/react/future'
 import { coerceFormValue } from '@conform-to/zod/v4/future'
-import { toast } from 'sonner'
 import { z } from 'zod'
 
-import { toastRejections } from '@/components/examples/rejections'
 import { policyFor } from '@/components/examples/upload-policy'
 import { FileUpload } from '@/components/file-upload/file-upload'
 import { FileUploadRows } from '@/components/file-upload/file-upload-lists'
@@ -28,11 +26,7 @@ export function FailuresForm() {
           title="S3 refuses the size"
           description="The policy for this field has content-length-range 1 B–100 KB, but the component has no maxSize. Pick anything over 100 KB: S3 answers EntityTooLarge and the row shows the error with a retry button."
         >
-          <FileUpload.Root
-            name={fields.tiny.name}
-            getUploadPolicy={policyFor('tiny')}
-            onUploadError={(error, file) => toast.error(`${file.name}: ${(error as Error).message}`)}
-          >
+          <FileUpload.Root name={fields.tiny.name} getUploadPolicy={policyFor('tiny')}>
             <FileUpload.Trigger variant="outline" className="self-start">
               Upload any file over 100 KB
             </FileUpload.Trigger>
@@ -66,7 +60,7 @@ export function FailuresForm() {
 
         <Case
           title="Rejected before upload"
-          description="accept, maxSize and maxFiles are checked in the browser. Refused files never reach S3: onReject gets them (here: toasts). Try a non-image, an image over 1 MB, or more than 2 files."
+          description="accept, maxSize and maxFiles are checked in the browser. Refused files never reach S3: FileUpload.Error lists them under the dropzone until the next pick. Try a non-image, an image over 1 MB, or more than 2 files."
         >
           <FileUpload.Root
             name={fields.clientRules.name}
@@ -74,11 +68,11 @@ export function FailuresForm() {
             accept="image/*"
             maxSize={1024 * 1024}
             maxFiles={2}
-            onReject={toastRejections}
           >
             <FileUpload.Dropzone>
               <p className="font-medium text-foreground">Images only, 1 MB max, 2 files max</p>
             </FileUpload.Dropzone>
+            <FileUpload.Error />
             <FileUploadRows />
           </FileUpload.Root>
         </Case>

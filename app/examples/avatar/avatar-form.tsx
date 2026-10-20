@@ -7,7 +7,6 @@ import { UserIcon } from 'lucide-react'
 import { z } from 'zod'
 
 import { SubmittedValue } from '@/components/examples/example-page'
-import { toastRejections } from '@/components/examples/rejections'
 import { policyFor } from '@/components/examples/upload-policy'
 import { FileUpload, useFileUpload } from '@/components/file-upload/file-upload'
 import { Button } from '@/components/ui/button'
@@ -45,7 +44,6 @@ export function AvatarForm() {
               accept="image/*"
               maxSize={5 * 1024 * 1024}
               onUploadingChange={setUploading}
-              onReject={toastRejections}
               className="flex-row items-center gap-4"
             >
               <FileUpload.Trigger variant="outline" className="size-16 overflow-hidden rounded-full p-0">
@@ -90,12 +88,15 @@ function AvatarPreview() {
 function AvatarHint() {
   const { items, remove } = useFileUpload()
   const item = items[0]
-  if (item?.status === 'error') {
-    return <p className="text-sm text-destructive">{item.error}</p>
-  }
   return (
     <div className="flex flex-col items-start gap-1 text-sm text-muted-foreground">
-      <p>{item ? 'Click the photo to replace it.' : 'JPG or PNG, up to 5 MB.'}</p>
+      {item?.status === 'error' ? (
+        <p className="text-destructive">{item.error}</p>
+      ) : (
+        <p>{item ? 'Click the photo to replace it.' : 'JPG or PNG, up to 5 MB.'}</p>
+      )}
+      {/* A refused pick (not an image, over 5 MB) shows up here. */}
+      <FileUpload.Error />
       {item && (
         <Button type="button" variant="link" size="xs" className="h-auto p-0" onClick={() => remove(item.id)}>
           Remove photo

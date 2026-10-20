@@ -7,7 +7,6 @@ import { CameraIcon, ImagePlusIcon } from 'lucide-react'
 import { z } from 'zod'
 
 import { SubmittedValue } from '@/components/examples/example-page'
-import { toastRejections } from '@/components/examples/rejections'
 import { policyFor } from '@/components/examples/upload-policy'
 import { FileUpload } from '@/components/file-upload/file-upload'
 import { FileUploadGrid } from '@/components/file-upload/file-upload-lists'
@@ -48,7 +47,6 @@ export function PhotosForm() {
               maxFiles={6}
               maxSize={15 * 1024 * 1024}
               onUploadingChange={setUploading}
-              onReject={toastRejections}
             >
               <div className="flex flex-wrap gap-2">
                 <FileUpload.Trigger capture="environment">

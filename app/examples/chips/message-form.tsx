@@ -7,7 +7,6 @@ import { PaperclipIcon, SendIcon } from 'lucide-react'
 import { z } from 'zod'
 
 import { SubmittedValue } from '@/components/examples/example-page'
-import { toastRejections } from '@/components/examples/rejections'
 import { policyFor } from '@/components/examples/upload-policy'
 import { FileUpload } from '@/components/file-upload/file-upload'
 import { FileUploadChips } from '@/components/file-upload/file-upload-lists'
@@ -46,7 +45,6 @@ export function MessageForm() {
             maxFiles={5}
             maxSize={5 * 1024 * 1024}
             onUploadingChange={setUploading}
-            onReject={toastRejections}
           >
             {/* The whole composer accepts drops; `clickable={false}` keeps clicks for the textarea. */}
             <FileUpload.Dropzone
@@ -72,6 +70,7 @@ export function MessageForm() {
                 </Button>
               </div>
             </FileUpload.Dropzone>
+            <FileUpload.Error />
           </FileUpload.Root>
           <p id={fields.message.errorId} className="text-sm text-destructive">
             {fields.message.errors}

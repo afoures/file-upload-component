@@ -134,6 +134,24 @@ export function formatBytes(bytes: number) {
   return `${value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`
 }
 
+/** One message per refused file; files over `maxFiles` are summed up in a single message. */
+export function describeRejections(rejections: FileRejection[], limits: { maxSize?: number; maxFiles?: number }) {
+  const messages: string[] = []
+  let overflow = 0
+  for (const { file, reason } of rejections) {
+    if (reason === 'type') messages.push(`${file.name} isn't an accepted file type`)
+    else if (reason === 'size') {
+      messages.push(`${file.name} is larger than ${formatBytes(limits.maxSize ?? 0)} (${formatBytes(file.size)})`)
+    } else overflow++
+  }
+  if (overflow > 0) {
+    const files = overflow === 1 ? '1 file was' : `${overflow} files were`
+    const limit = limits.maxFiles === 1 ? '1 file' : `${limits.maxFiles} files`
+    messages.push(`${files} not added: the limit is ${limit}`)
+  }
+  return messages
+}
+
 /** Conform gives back whatever shape was in `defaultValue`; read it defensively. */
 function readUploadedFiles(value: unknown): UploadedFile[] {
   const list = Array.isArray(value) ? value : value ? [value] : []
@@ -170,8 +188,13 @@ type FileUploadContextValue = {
   capture?: Capture
   multiple: boolean
   disabled: boolean
+  /** Field errors or refused files are currently shown. */
   invalid: boolean
   isUploading: boolean
+  /** Files refused by the last pick or drop (type / size / count). Cleared by the next one. */
+  rejections: FileRejection[]
+  /** `rejections` as messages, e.g. "scan.pdf is larger than 20 MB". */
+  rejectionMessages: string[]
   /** False once `maxFiles` is reached (always true in single mode: a new file replaces the old one). */
   canAddMore: boolean
   addFiles: (files: File[]) => void
@@ -275,6 +298,7 @@ function FileUploadRoot({
   )
 
   const [items, setItems] = React.useState<UploadItem[]>(() => toItems(conformField.defaultPayload))
+  const [rejections, setRejections] = React.useState<FileRejection[]>([])
   const itemsRef = useLatest(items)
   const controllers = React.useRef(new Map<string, AbortController>())
 
@@ -319,6 +343,7 @@ function FileUploadRoot({
     syncedSignature.current = JSON.stringify(toCommitted(next))
     itemsRef.current = next
     setItems(next)
+    setRejections([])
   }, [discard, formKey, itemsRef, latest, toItems])
 
   const patch = React.useCallback(
@@ -422,6 +447,7 @@ function FileUploadRoot({
         }
       }
 
+      setRejections(rejected) // replaces the previous pick's refusals, or clears them
       if (rejected.length) latest.current.onReject?.(rejected)
       if (accepted.length === 0) return
 
@@ -479,7 +505,11 @@ function FileUploadRoot({
     onUploadingChangeRef.current?.(isUploading)
   }, [isUploading, onUploadingChangeRef])
 
-  const invalid = Boolean(field.errors?.length)
+  const rejectionMessages = React.useMemo(
+    () => describeRejections(rejections, { maxSize, maxFiles }),
+    [rejections, maxSize, maxFiles],
+  )
+  const invalid = Boolean(field.errors?.length) || rejections.length > 0
   const canAddMore = !multiple || maxFiles === undefined || items.length < maxFiles
 
   const context = React.useMemo<FileUploadContextValue>(
@@ -492,12 +522,29 @@ function FileUploadRoot({
       disabled,
       invalid,
       isUploading,
+      rejections,
+      rejectionMessages,
       canAddMore,
       addFiles,
       remove,
       retry,
     }),
-    [items, field, accept, capture, multiple, disabled, invalid, isUploading, canAddMore, addFiles, remove, retry],
+    [
+      items,
+      field,
+      accept,
+      capture,
+      multiple,
+      disabled,
+      invalid,
+      isUploading,
+      rejections,
+      rejectionMessages,
+      canAddMore,
+      addFiles,
+      remove,
+      retry,
+    ],
   )
 
   return (
@@ -875,14 +922,26 @@ function FileUploadItemRetry({ className, children, ...props }: React.ComponentP
   )
 }
 
-/** Conform's field-level errors, wired to `field.errorId` for aria-describedby. */
-function FileUploadError({ className, ...props }: React.ComponentProps<'p'>) {
-  const { field } = useFileUpload()
-  if (!field.errors?.length) return null
+/**
+ * Conform's field errors, then the files refused by the last pick or drop. Wired to
+ * `field.errorId`, which the dropzone and triggers reference with aria-describedby.
+ */
+function FileUploadError({ className, ...props }: React.ComponentProps<'div'>) {
+  const { field, rejectionMessages } = useFileUpload()
+  const messages = [...(field.errors ?? []), ...rejectionMessages]
+  if (messages.length === 0) return null
   return (
-    <p id={field.errorId} data-slot="file-upload-error" className={cn('text-sm text-destructive', className)} {...props}>
-      {field.errors.join(', ')}
-    </p>
+    <div
+      id={field.errorId}
+      data-slot="file-upload-error"
+      role="alert"
+      className={cn('flex flex-col gap-0.5 text-sm text-destructive', className)}
+      {...props}
+    >
+      {messages.map((message, index) => (
+        <p key={index}>{message}</p>
+      ))}
+    </div>
   )
 }
 

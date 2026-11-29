@@ -7,7 +7,7 @@ import { PaperclipIcon, SendIcon } from 'lucide-react'
 import { z } from 'zod'
 
 import { SubmittedValue } from '@/components/examples/example-page'
-import { policyFor } from '@/components/examples/upload-policy'
+import { useUploadTarget } from '@/components/examples/upload-target'
 import { FileUpload } from '@/components/file-upload/file-upload'
 import { FileUploadChips } from '@/components/file-upload/file-upload-lists'
 import { Button } from '@/components/ui/button'
@@ -22,6 +22,7 @@ const schema = coerceFormValue(
 )
 
 export function MessageForm() {
+  const uploadTarget = useUploadTarget()
   const [uploading, setUploading] = React.useState(false)
   const [submitted, setSubmitted] = React.useState<unknown>()
 
@@ -40,7 +41,7 @@ export function MessageForm() {
         <form {...form.props} className="flex flex-col gap-2">
           <FileUpload.Root
             name={fields.notes.name}
-            getUploadPolicy={policyFor('notes')}
+            getUploadTarget={uploadTarget('notes')}
             accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
             maxFiles={5}
             maxSize={5 * 1024 * 1024}

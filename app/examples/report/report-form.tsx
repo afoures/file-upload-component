@@ -4,7 +4,7 @@ import * as React from 'react'
 import { FormProvider, useForm } from '@conform-to/react/future'
 import { CameraIcon, ImagePlusIcon, PaperclipIcon, UploadIcon, UserIcon } from 'lucide-react'
 
-import { policyFor } from '@/components/examples/upload-policy'
+import { useUploadTarget } from '@/components/examples/upload-target'
 import { FileUpload, useFileUpload } from '@/components/file-upload/file-upload'
 import { FileUploadChips, FileUploadGrid, FileUploadRows } from '@/components/file-upload/file-upload-lists'
 import { Button } from '@/components/ui/button'
@@ -15,6 +15,7 @@ import { submitReport, type ReportState } from './actions'
 import { reportSchema } from './schema'
 
 export function ReportForm() {
+  const uploadTarget = useUploadTarget()
   const [state, formAction, pending] = React.useActionState(submitReport, {})
   const [busy, setBusy] = React.useState<Record<string, boolean>>({})
   const trackUploading = (name: string) => (uploading: boolean) => setBusy((prev) => ({ ...prev, [name]: uploading }))
@@ -51,7 +52,7 @@ export function ReportForm() {
             <Label>Profile photo</Label>
             <FileUpload.Root
               name={fields.avatar.name}
-              getUploadPolicy={policyFor('avatar')}
+              getUploadTarget={uploadTarget('avatar')}
               multiple={false}
               accept="image/*"
               maxSize={5 * 1024 * 1024}
@@ -71,7 +72,7 @@ export function ReportForm() {
             <Label>Attachments</Label>
             <FileUpload.Root
               name={fields.attachments.name}
-              getUploadPolicy={policyFor('attachments')}
+              getUploadTarget={uploadTarget('attachments')}
               maxFiles={10}
               maxSize={20 * 1024 * 1024}
               onUploadingChange={trackUploading('attachments')}
@@ -93,7 +94,7 @@ export function ReportForm() {
             <Label>Site photos</Label>
             <FileUpload.Root
               name={fields.photos.name}
-              getUploadPolicy={policyFor('photos')}
+              getUploadTarget={uploadTarget('photos')}
               accept="image/*"
               maxFiles={6}
               maxSize={15 * 1024 * 1024}
@@ -117,7 +118,7 @@ export function ReportForm() {
             <Label>Notes</Label>
             <FileUpload.Root
               name={fields.notes.name}
-              getUploadPolicy={policyFor('notes')}
+              getUploadTarget={uploadTarget('notes')}
               accept=".pdf,.txt,.md,application/pdf"
               maxSize={5 * 1024 * 1024}
               onUploadingChange={trackUploading('notes')}

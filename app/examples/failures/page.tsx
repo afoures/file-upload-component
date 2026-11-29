@@ -7,8 +7,8 @@ export default function Page() {
       title="Failures"
       description={
         <p>
-          What users see when things go wrong. The browser checks are only for UX: the S3 POST policy is what
-          actually enforces size and type, and these cases show it doing that.
+          What users see when things go wrong. The browser checks are only for UX: the upload endpoint checks
+          each file before signing, and the signature makes S3 hold the browser to what it declared.
         </p>
       }
     >

@@ -7,7 +7,7 @@ import { CameraIcon, ImagePlusIcon } from 'lucide-react'
 import { z } from 'zod'
 
 import { SubmittedValue } from '@/components/examples/example-page'
-import { policyFor } from '@/components/examples/upload-policy'
+import { useUploadTarget } from '@/components/examples/upload-target'
 import { FileUpload } from '@/components/file-upload/file-upload'
 import { FileUploadGrid } from '@/components/file-upload/file-upload-lists'
 import { Button } from '@/components/ui/button'
@@ -21,6 +21,7 @@ const schema = coerceFormValue(
 )
 
 export function PhotosForm() {
+  const uploadTarget = useUploadTarget()
   const [uploading, setUploading] = React.useState(false)
   const [submitted, setSubmitted] = React.useState<unknown>()
 
@@ -42,7 +43,7 @@ export function PhotosForm() {
             {/* Two triggers, two native inputs: one opens the camera directly, one opens the library. */}
             <FileUpload.Root
               name={fields.photos.name}
-              getUploadPolicy={policyFor('photos')}
+              getUploadTarget={uploadTarget('photos')}
               accept="image/*"
               maxFiles={6}
               maxSize={15 * 1024 * 1024}

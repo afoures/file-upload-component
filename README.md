@@ -1,7 +1,8 @@
 # File upload component
 
 A shadcn/ui `FileUpload` component for [Conform](https://conform.guide) forms (future API, `@conform-to/react/future`).
-Each file goes straight from the browser to S3 with a presigned POST policy; only the object key ends up in the form.
+Each file goes straight from the browser to S3 with a presigned POST policy or a presigned PUT URL, for a key
+the server picks; only the object key ends up in the form.
 Locally, S3 is emulated by [Floci](https://github.com/floci-io/floci) in Docker.
 
 ## Getting started
@@ -26,6 +27,8 @@ and give the bucket the CORS rules from `scripts/setup-s3.mjs`.
 
 ## Examples
 
+Every example page has a POST / PUT switch at the top: the same component runs on either.
+
 | Route                   | Shows                                                                           |
 | ----------------------- | ------------------------------------------------------------------------------- |
 | `/examples/attachments` | Dropzone + rows, progress, cancel / retry / remove, client-side limits          |
@@ -34,20 +37,30 @@ and give the bucket the CORS rules from `scripts/setup-s3.mjs`.
 | `/examples/chips`       | Chips inside a message composer, non-clickable dropzone                         |
 | `/examples/report`      | Full form, server action with `parseSubmission`, promotion out of quarantine    |
 | `/examples/edit`        | Restoring saved files, previews from keys, `intent.reset()`, deleting removed files |
-| `/examples/failures`    | S3 refusing size / type, failing policy endpoint, client-side rejections        |
+| `/examples/failures`    | Server refusing size / type, a lying browser caught by S3, client-side rejections |
 
 ## How it fits together
 
-1. `FileUpload.Root name={fields.x.name}` asks `/api/uploads/policy` for a POST policy for that field
-   (rules per field in `lib/uploads.ts`), once, and reuses it until it expires.
-2. Each file is POSTed to S3 under `quarantine/upload/<user>/<uuid>.<ext>`, with progress (`upload-to-s3.ts`).
+1. For each file, `FileUpload.Root` calls `getUploadTarget({ file, contentType, signal })`. The examples send
+   `{ field, filename, contentType, size }` to `/api/uploads/post` or `/api/uploads/put`. The server checks it
+   against the field's rules (`FIELD_RULES` in `lib/uploads.ts`), picks the key
+   (`quarantine/upload/<user>/<uuid>.<ext>`), and answers with a target, or a 400 `{ error }` shown on the row.
+2. The browser uploads the file to that target, with progress (`upload-to-s3.ts`):
+   - **POST**: a policy for that exact key, an exact `Content-Type`, and `content-length-range` up to the field's limit.
+   - **PUT**: a URL with `Content-Type` and `Content-Length` as signed headers, so S3 refuses a different type or size.
 3. Uploaded files are written to the form through `useControl` + `<BaseControl type="fieldset">`, as
    `x[0].key`, `x[0].filename`, `x[0].contentType`, so validation, dirty state and server actions work as usual.
 4. On submit, the server validates the form and moves each file out of quarantine (`promoteUpload`), checking
    the key belongs to the user and the object exists.
 
+POST vs PUT: both let the server pick the key and both need one request to your server per file. POST can cap
+the size with a range and works with S3's policy conditions; PUT is a plain request with the file as the body,
+pins the exact size, and is what multipart uploads and S3-compatible stores without POST policies (e.g. R2) use.
+`lib/s3.ts` sets `requestChecksumCalculation: 'WHEN_REQUIRED'`: without it, presigned PUT URLs carry a
+checksum of an empty body and S3 refuses every upload.
+
 The form must be wrapped in `<FormProvider context={form.context}>`. Resets go through Conform
 (`intent.reset()`, `report(submission, { reset: true })`); a native `type="reset"` button is not seen by Conform.
 
-Floci enforces the policy conditions (key prefix, content type, size) but does not verify the signature,
-so test signature problems against real S3.
+Floci enforces POST policy conditions (key, content type, size) but does not verify signatures, so it
+enforces nothing on PUT uploads (type and size are only in the signature). Test PUT limits against real S3.

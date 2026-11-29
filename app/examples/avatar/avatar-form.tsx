@@ -7,7 +7,7 @@ import { UserIcon } from 'lucide-react'
 import { z } from 'zod'
 
 import { SubmittedValue } from '@/components/examples/example-page'
-import { policyFor } from '@/components/examples/upload-policy'
+import { useUploadTarget } from '@/components/examples/upload-target'
 import { FileUpload, useFileUpload } from '@/components/file-upload/file-upload'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -20,6 +20,7 @@ const schema = coerceFormValue(
 )
 
 export function AvatarForm() {
+  const uploadTarget = useUploadTarget()
   const [uploading, setUploading] = React.useState(false)
   const [submitted, setSubmitted] = React.useState<unknown>()
 
@@ -39,7 +40,7 @@ export function AvatarForm() {
             {/* No `capture`: on mobile the OS offers camera *or* library. */}
             <FileUpload.Root
               name={fields.avatar.name}
-              getUploadPolicy={policyFor('avatar')}
+              getUploadTarget={uploadTarget('avatar')}
               multiple={false}
               accept="image/*"
               maxSize={5 * 1024 * 1024}

@@ -35,7 +35,7 @@ const EXAMPLES = [
   {
     href: '/examples/failures',
     title: 'Failures',
-    description: 'S3 refusing size or type, a failing policy endpoint, client-side rejections.',
+    description: 'Server refusing size or type, a lying browser caught by S3, client-side rejections.',
   },
 ]
 
@@ -46,7 +46,8 @@ export default function Home() {
         <h1 className="text-2xl font-semibold tracking-tight">File upload examples</h1>
         <p className="text-sm text-muted-foreground">
           <code className="rounded bg-muted px-1 py-0.5 text-foreground">FileUpload</code> uploads each file straight
-          from the browser to S3 with a POST policy, then writes only the object key into a Conform form. Locally,
+          from the browser to S3 with a presigned POST policy or PUT URL (switchable on every example), then writes
+          only the object key into a Conform form. Locally,
           S3 is a Floci container: run <code className="rounded bg-muted px-1 py-0.5 text-foreground">pnpm aws:up</code>{' '}
           first.
         </p>

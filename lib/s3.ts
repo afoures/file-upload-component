@@ -8,6 +8,8 @@ export const s3 = new S3Client({
   endpoint,
   // Emulators serve buckets as http://host:port/<bucket>, not <bucket>.host.
   forcePathStyle: Boolean(endpoint),
+  // Otherwise presigned PUT URLs carry `x-amz-checksum-crc32` of an empty body, and S3 refuses the real file.
+  requestChecksumCalculation: 'WHEN_REQUIRED',
 })
 
 export const Bucket = process.env.S3_BUCKET ?? 'uploads'

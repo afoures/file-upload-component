@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { ArrowLeftIcon } from 'lucide-react'
 
+import { UploadMethodProvider } from './upload-target'
+
 export function ExamplePage({
   title,
   description,
@@ -24,7 +26,7 @@ export function ExamplePage({
           {description}
         </div>
       </header>
-      {children}
+      <UploadMethodProvider>{children}</UploadMethodProvider>
     </main>
   )
 }

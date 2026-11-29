@@ -4,7 +4,7 @@ import * as React from 'react'
 import { FormProvider, useForm } from '@conform-to/react/future'
 import { UploadIcon } from 'lucide-react'
 
-import { policyFor } from '@/components/examples/upload-policy'
+import { useUploadTarget } from '@/components/examples/upload-target'
 import { FileUpload } from '@/components/file-upload/file-upload'
 import { FileUploadGrid } from '@/components/file-upload/file-upload-lists'
 import { Button } from '@/components/ui/button'
@@ -16,6 +16,7 @@ import { documentsSchema } from './schema'
 const getPreviewUrl = (file: UploadedFile) => (file.contentType.startsWith('image/') ? fileUrl(file.key) : undefined)
 
 export function DocumentsForm({ documents }: { documents: UploadedFile[] }) {
+  const uploadTarget = useUploadTarget()
   const [lastResult, formAction, pending] = React.useActionState(saveDocumentsAction, undefined)
   const [uploading, setUploading] = React.useState(false)
 
@@ -31,7 +32,7 @@ export function DocumentsForm({ documents }: { documents: UploadedFile[] }) {
       <form {...form.props} action={formAction} className="flex flex-col gap-6">
         <FileUpload.Root
           name={fields.documents.name}
-          getUploadPolicy={policyFor('documents')}
+          getUploadTarget={uploadTarget('documents')}
           getPreviewUrl={getPreviewUrl}
           maxFiles={8}
           maxSize={20 * 1024 * 1024}

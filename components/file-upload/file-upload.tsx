@@ -14,7 +14,9 @@ import {
 
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { S3UploadError, uploadToS3 } from './upload-to-s3'
+import { uploadToS3, type UploadTarget } from './upload-to-s3'
+
+export { S3UploadError, type UploadTarget } from './upload-to-s3'
 
 /* -------------------------------------------------------------------------------------------------
  * Types
@@ -48,20 +50,16 @@ export type UploadItem = {
 export type FileRejection = { file: File; reason: 'type' | 'size' | 'count' }
 
 /**
- * One S3 POST policy per field. It allows any number of uploads whose key starts with `prefix`;
- * the browser picks each key (a UUID) and sets `key` + `Content-Type` per file.
+ * Asks your server where to upload one file. The server checks the file, picks its key and answers
+ * with a presigned POST policy or PUT URL (see `UploadTarget`). Called again on every retry.
+ * Throw an `Error` to refuse the file: its message is shown on the file's row.
  */
-export type UploadPolicy = {
-  url: string
-  /** Signed policy fields (Policy, X-Amz-Signature, …). `key` / `Content-Type` are overridden per file. */
-  fields: Record<string, string>
-  /** e.g. "quarantine/upload/<userId>/". The policy must contain ["starts-with", "$key", prefix]. */
-  prefix: string
-  /** ISO date or epoch ms. The policy is refetched shortly before it expires. */
-  expiresAt?: string | number
-}
-
-export type GetUploadPolicy = (ctx: { signal: AbortSignal }) => Promise<UploadPolicy>
+export type GetUploadTarget = (request: {
+  file: File
+  /** `file.type`, or `application/octet-stream` when the browser doesn't know it. Sign this one. */
+  contentType: string
+  signal: AbortSignal
+}) => Promise<UploadTarget>
 
 type Capture = React.InputHTMLAttributes<HTMLInputElement>['capture']
 
@@ -90,22 +88,6 @@ function useLatest<T>(value: T) {
 let idCounter = 0
 // crypto.randomUUID is unavailable on plain http (e.g. testing camera capture on a phone via LAN IP).
 const createId = () => `upload-${Date.now().toString(36)}-${(idCounter++).toString(36)}`
-
-/** crypto.randomUUID only exists in secure contexts; getRandomValues works everywhere. */
-function randomUUID() {
-  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
-  bytes[6] = (bytes[6] & 0x0f) | 0x40
-  bytes[8] = (bytes[8] & 0x3f) | 0x80
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
-}
-
-/** `<prefix><uuid>.<ext>`: the original name stays in the form value, not in the key. */
-export function defaultCreateKey(file: File, prefix: string) {
-  const ext = /\.([a-z0-9]{1,10})$/i.exec(file.name)?.[1]?.toLowerCase()
-  return `${prefix}${randomUUID()}${ext ? `.${ext}` : ''}`
-}
 
 export function matchesAccept(file: File, accept: string) {
   const rules = accept
@@ -216,10 +198,8 @@ export type FileUploadRootProps = Omit<React.ComponentProps<'div'>, 'onChange'> 
    * must be wrapped in `<FormProvider context={form.context}>` (from `@conform-to/react/future`).
    */
   name: string
-  /** Fetches the field's POST policy. Called lazily on the first file, then cached until expiry. */
-  getUploadPolicy: GetUploadPolicy
-  /** Builds each object key. Must start with `prefix`. Defaults to `<prefix><uuid>.<ext>`. */
-  createKey?: (file: File, prefix: string) => string
+  /** Gets a presigned POST policy or PUT URL for each file, right before uploading it. */
+  getUploadTarget: GetUploadTarget
   /** `true` → value is `UploadedFile[]`, `false` → value is `UploadedFile` (new pick replaces the old one). */
   multiple?: boolean
   accept?: string
@@ -238,8 +218,7 @@ export type FileUploadRootProps = Omit<React.ComponentProps<'div'>, 'onChange'> 
 
 function FileUploadRoot({
   name,
-  getUploadPolicy,
-  createKey,
+  getUploadTarget,
   multiple = true,
   accept,
   capture,
@@ -277,8 +256,7 @@ function FileUploadRoot({
   /** Changes whenever Conform resets the form: native reset, `report(…, { reset: true })`, a new form `key`. */
   const formKey = useFormMetadata({ formId: conformField.formId }).key
   const latest = useLatest({
-    getUploadPolicy,
-    createKey,
+    getUploadTarget,
     getPreviewUrl,
     onReject,
     onUploadError,
@@ -353,67 +331,26 @@ function FileUploadRoot({
     [commit, itemsRef],
   )
 
-  /* --- Field policy --------------------------------------------------------------------------------
-   * Fetched once, on the first file, and shared by every upload of this field (even concurrent
-   * ones). Refetched when it is about to expire, or after S3 rejects it (403).
+  /* --- Uploads -------------------------------------------------------------------------------------
+   * Each attempt asks the server for a fresh target (so it can't have expired), then sends the file.
+   * One AbortController per item cancels whichever of the two is running.
    */
-  const policyCache = React.useRef<{ promise: Promise<UploadPolicy>; expiresAt: number } | null>(null)
-  const policyAbort = React.useRef<AbortController | null>(null)
-
-  const getPolicy = React.useCallback(
-    (refresh = false): Promise<UploadPolicy> => {
-      const cached = policyCache.current
-      if (!refresh && cached && cached.expiresAt - Date.now() > 60_000) return cached.promise
-
-      policyAbort.current ??= new AbortController()
-      const entry = { promise: null as unknown as Promise<UploadPolicy>, expiresAt: Infinity }
-      entry.promise = latest.current
-        .getUploadPolicy({ signal: policyAbort.current.signal })
-        .then((policy) => {
-          entry.expiresAt = policy.expiresAt ? new Date(policy.expiresAt).getTime() : Infinity
-          const prefix = policy.prefix.endsWith('/') ? policy.prefix : `${policy.prefix}/`
-          return { ...policy, prefix }
-        })
-      entry.promise.catch(() => {
-        if (policyCache.current === entry) policyCache.current = null // don't cache failures
-      })
-      policyCache.current = entry
-      return entry.promise
-    },
-    [latest],
-  )
-
   const startUpload = React.useCallback(
     (id: string, file: File) => {
       const controller = new AbortController()
       controllers.current.set(id, controller)
       const contentType = file.type || 'application/octet-stream'
 
-      const attempt = async (refreshPolicy: boolean) => {
-        const policy = await getPolicy(refreshPolicy)
-        const key = (latest.current.createKey ?? defaultCreateKey)(file, policy.prefix)
-        if (!key.startsWith(policy.prefix)) throw new Error(`Upload key must start with "${policy.prefix}"`)
-        await uploadToS3({
-          url: policy.url,
-          fields: { ...policy.fields, key, 'Content-Type': contentType },
-          file,
-          signal: controller.signal,
-          onProgress: (progress) => patch(id, { progress }),
-        })
-        return key
-      }
-
       void (async () => {
         try {
-          let key: string
-          try {
-            key = await attempt(false)
-          } catch (error) {
-            // Most likely the policy expired while the form was open: get a fresh one, retry once.
-            if (!(error instanceof S3UploadError && error.status === 403) || controller.signal.aborted) throw error
-            key = await attempt(true)
-          }
-          if (!controller.signal.aborted) patch(id, { status: 'success', progress: 1, key })
+          const target = await latest.current.getUploadTarget({ file, contentType, signal: controller.signal })
+          await uploadToS3({
+            target,
+            file,
+            signal: controller.signal,
+            onProgress: (progress) => patch(id, { progress }),
+          })
+          if (!controller.signal.aborted) patch(id, { status: 'success', progress: 1, key: target.key })
         } catch (error) {
           if (controller.signal.aborted) return // removed by the user, nothing to report
           patch(id, {
@@ -426,7 +363,7 @@ function FileUploadRoot({
         }
       })()
     },
-    [getPolicy, latest, patch],
+    [latest, patch],
   )
 
   const addFiles = React.useCallback(
@@ -489,15 +426,7 @@ function FileUploadRoot({
   )
 
   // Abort in-flight uploads and free object URLs on unmount.
-  React.useEffect(
-    () => () => {
-      itemsRef.current.forEach(discard)
-      policyAbort.current?.abort()
-      policyAbort.current = null
-      policyCache.current = null
-    },
-    [discard, itemsRef],
-  )
+  React.useEffect(() => () => itemsRef.current.forEach(discard), [discard, itemsRef])
 
   const isUploading = items.some((item) => item.status === 'uploading')
   const onUploadingChangeRef = useLatest(onUploadingChange)

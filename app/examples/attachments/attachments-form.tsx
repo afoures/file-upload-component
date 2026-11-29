@@ -7,7 +7,7 @@ import { UploadIcon } from 'lucide-react'
 import { z } from 'zod'
 
 import { SubmittedValue } from '@/components/examples/example-page'
-import { policyFor } from '@/components/examples/upload-policy'
+import { useUploadTarget } from '@/components/examples/upload-target'
 import { FileUpload } from '@/components/file-upload/file-upload'
 import { FileUploadRows } from '@/components/file-upload/file-upload-lists'
 import { Button } from '@/components/ui/button'
@@ -21,6 +21,7 @@ const schema = coerceFormValue(
 )
 
 export function AttachmentsForm() {
+  const uploadTarget = useUploadTarget()
   const [uploading, setUploading] = React.useState(false)
   const [submitted, setSubmitted] = React.useState<unknown>()
 
@@ -41,7 +42,7 @@ export function AttachmentsForm() {
             <Label>Attachments</Label>
             <FileUpload.Root
               name={fields.attachments.name}
-              getUploadPolicy={policyFor('attachments')}
+              getUploadTarget={uploadTarget('attachments')}
               maxFiles={10}
               maxSize={20 * 1024 * 1024}
               onUploadingChange={setUploading}

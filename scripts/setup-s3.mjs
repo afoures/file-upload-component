@@ -25,12 +25,12 @@ for (let attempt = 1; ; attempt++) {
   }
 }
 
-// The browser POSTs straight to S3, so the bucket must allow the app's origin.
+// The browser POSTs or PUTs straight to S3, so the bucket must allow the app's origin.
 await s3.send(
   new PutBucketCorsCommand({
     Bucket,
     CORSConfiguration: {
-      CORSRules: [{ AllowedOrigins: origins, AllowedMethods: ['GET', 'POST'], AllowedHeaders: ['*'], MaxAgeSeconds: 3600 }],
+      CORSRules: [{ AllowedOrigins: origins, AllowedMethods: ['GET', 'POST', 'PUT'], AllowedHeaders: ['*'], MaxAgeSeconds: 3600 }],
     },
   }),
 )

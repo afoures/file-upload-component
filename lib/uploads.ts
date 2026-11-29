@@ -1,12 +1,13 @@
 import { CopyObjectCommand, DeleteObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3'
+import { z } from 'zod'
 
 import { Bucket, s3 } from './s3'
 import type { UploadedFile } from './uploaded-file'
 
 /**
- * Per-field rules. The client asks for a policy by field name; unknown names are refused.
+ * Per-field rules. The client asks for an upload target by field name; unknown names are refused.
  * `tiny` and `images-only` are deliberately stricter than their client-side props so the
- * "Failures" example can show S3 rejecting an upload.
+ * "Failures" example can show the server refusing an upload.
  */
 export const FIELD_RULES: Record<string, { maxSize: number; contentTypePrefix: string }> = {
   avatar: { maxSize: 5 * 1024 * 1024, contentTypePrefix: 'image/' },
@@ -28,6 +29,52 @@ export const quarantinePrefix = (userId: string) => `quarantine/upload/${userId}
 
 /** Where promoted files live. Readable through /api/uploads/file. */
 export const userPrefix = (userId: string) => `users/${userId}/`
+
+/** What the browser sends to /api/uploads/post and /api/uploads/put before each upload. */
+const uploadRequest = z.object({
+  field: z.string(),
+  filename: z.string().max(1024),
+  contentType: z.string().max(255),
+  size: z.number().int(),
+})
+
+export type PreparedUpload = {
+  /** Chosen by the server: the browser never picks where its file lands. */
+  key: string
+  contentType: string
+  size: number
+  maxSize: number
+}
+
+/**
+ * Checks one upload request against its field's rules and picks the object key. Returns an error
+ * `Response` (400, with a message the component shows on the file's row) when the file is refused.
+ * The browser's `contentType` and `size` are only claims: the signed POST policy or PUT URL makes
+ * S3 hold the upload to them.
+ */
+export async function prepareUpload(request: Request, userId: string): Promise<PreparedUpload | Response> {
+  const parsed = uploadRequest.safeParse(await request.json().catch(() => null))
+  if (!parsed.success) return Response.json({ error: 'Invalid upload request' }, { status: 400 })
+  const { field, filename, size } = parsed.data
+  const contentType = parsed.data.contentType || 'application/octet-stream'
+
+  const rules = FIELD_RULES[field]
+  if (!rules) return Response.json({ error: `Unknown upload field "${field}"` }, { status: 400 })
+  if (size < 1) return Response.json({ error: `${filename} is empty` }, { status: 400 })
+  if (size > rules.maxSize) {
+    return Response.json({ error: `${filename} is larger than ${formatSize(rules.maxSize)}` }, { status: 400 })
+  }
+  if (!contentType.startsWith(rules.contentTypePrefix)) {
+    return Response.json({ error: `${filename} isn't an accepted file type` }, { status: 400 })
+  }
+
+  const ext = /\.([a-z0-9]{1,10})$/i.exec(filename)?.[1]?.toLowerCase()
+  const key = `${quarantinePrefix(userId)}${crypto.randomUUID()}${ext ? `.${ext}` : ''}`
+  return { key, contentType, size, maxSize: rules.maxSize }
+}
+
+const formatSize = (bytes: number) =>
+  bytes >= 1024 * 1024 ? `${Math.round(bytes / 1024 / 1024)} MB` : `${Math.round(bytes / 1024)} KB`
 
 /**
  * Moves a file out of quarantine. Never trust the key from the form: it must sit in this

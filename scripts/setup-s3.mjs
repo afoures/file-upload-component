@@ -1,6 +1,12 @@
-// Creates the upload bucket and its CORS rules. Idempotent: safe to run on every `pnpm aws:up`.
+// Creates the upload bucket, its CORS rules and its quarantine lifecycle rule. Idempotent: safe to run on every `pnpm aws:up`.
 // Usage: node --env-file=.env.local scripts/setup-s3.mjs
-import { CreateBucketCommand, HeadBucketCommand, PutBucketCorsCommand, S3Client } from '@aws-sdk/client-s3'
+import {
+  CreateBucketCommand,
+  HeadBucketCommand,
+  PutBucketCorsCommand,
+  PutBucketLifecycleConfigurationCommand,
+  S3Client,
+} from '@aws-sdk/client-s3'
 
 const Bucket = process.env.S3_BUCKET ?? 'uploads'
 const endpoint = process.env.S3_ENDPOINT
@@ -35,4 +41,30 @@ await s3.send(
   }),
 )
 console.log(`CORS allows ${origins.join(', ')}`)
+
+// Uploads nobody submitted (abandoned forms, removed rows, refused files) stay in quarantine/.
+// Expire them after a day; promoted files live under users/ and are not affected.
+// S3 runs lifecycle rules about once a day, so objects can outlive the rule by up to a day.
+try {
+  await s3.send(
+    new PutBucketLifecycleConfigurationCommand({
+      Bucket,
+      LifecycleConfiguration: {
+        Rules: [
+          {
+            ID: 'expire-quarantine',
+            Status: 'Enabled',
+            Filter: { Prefix: 'quarantine/' },
+            Expiration: { Days: 1 },
+            AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 },
+          },
+        ],
+      },
+    }),
+  )
+  console.log('Lifecycle: quarantine/ expires after 1 day')
+} catch (error) {
+  // Emulators may not implement lifecycle rules; the uploads still work without one.
+  console.warn(`Could not set the lifecycle rule (${error?.name ?? error}): quarantine/ won't be cleaned up`)
+}
 console.log(`S3 ready at ${endpoint ?? 'AWS'}`)

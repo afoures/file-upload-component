@@ -10,6 +10,7 @@ import { SubmittedValue } from '@/components/examples/example-page'
 import { useUploadTarget } from '@/components/examples/upload-target'
 import { FileUpload } from '@/components/file-upload/file-upload'
 import { FileUploadChips } from '@/components/file-upload/file-upload-lists'
+import { acceptFor, IMAGE_AND_PDF_TYPES } from '@/lib/file-types'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { uploadedFile } from '@/lib/uploaded-file'
@@ -42,7 +43,7 @@ export function MessageForm() {
           <FileUpload.Root
             name={fields.notes.name}
             getUploadTarget={uploadTarget('notes')}
-            accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
+            accept={acceptFor(IMAGE_AND_PDF_TYPES)}
             maxFiles={5}
             maxSize={5 * 1024 * 1024}
             onUploadingChange={setUploading}
@@ -58,7 +59,7 @@ export function MessageForm() {
                 defaultValue={fields.message.defaultValue}
                 aria-invalid={fields.message.ariaInvalid}
                 aria-describedby={fields.message.ariaDescribedBy}
-                placeholder="Write a message, drop PDFs or text files here…"
+                placeholder="Write a message, drop images or PDFs here…"
                 className="min-h-24 resize-none border-0 shadow-none focus-visible:ring-0 dark:bg-transparent"
               />
               <FileUploadChips className="px-1" />

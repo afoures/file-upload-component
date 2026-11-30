@@ -10,6 +10,7 @@ import { SubmittedValue } from '@/components/examples/example-page'
 import { useUploadTarget } from '@/components/examples/upload-target'
 import { FileUpload } from '@/components/file-upload/file-upload'
 import { FileUploadRows } from '@/components/file-upload/file-upload-lists'
+import { acceptFor, IMAGE_AND_PDF_TYPES } from '@/lib/file-types'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { uploadedFile } from '@/lib/uploaded-file'
@@ -43,6 +44,7 @@ export function AttachmentsForm() {
             <FileUpload.Root
               name={fields.attachments.name}
               getUploadTarget={uploadTarget('attachments')}
+              accept={acceptFor(IMAGE_AND_PDF_TYPES)}
               maxFiles={10}
               maxSize={20 * 1024 * 1024}
               onUploadingChange={setUploading}
@@ -52,7 +54,7 @@ export function AttachmentsForm() {
                 <p>
                   <span className="font-medium text-foreground">Drop files here</span> or click to browse
                 </p>
-                <p className="text-xs">Up to 10 files, 20 MB each</p>
+                <p className="text-xs">Up to 10 images or PDFs, 20 MB each</p>
               </FileUpload.Dropzone>
               <FileUpload.Error />
               <FileUploadRows />

@@ -10,7 +10,8 @@
     "aws:up": "docker compose up -d && node --env-file=.env.local scripts/setup-s3.mjs",
     "aws:down": "docker compose down",
     "aws:reset": "docker compose down -v && pnpm aws:up",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1145.0",
@@ -37,7 +38,8 @@
     "eslint": "^9",
     "eslint-config-next": "16.3.8",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@12.8.1"
 }

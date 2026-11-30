@@ -39,7 +39,7 @@ export function FailuresForm() {
 
         <Case
           title="Server refuses the content type"
-          description='The server only signs types starting with "image/", but the picker accepts anything. Pick a PDF: the endpoint refuses it before upload.'
+          description='The server only signs images for this field, but the picker accepts anything. Pick a PDF: the endpoint refuses it before upload.'
         >
           <FileUpload.Root name={fields.imagesOnly.name} getUploadTarget={uploadTarget('images-only')}>
             <FileUpload.Trigger variant="outline" className="self-start">

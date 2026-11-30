@@ -7,6 +7,7 @@ import { CameraIcon, ImagePlusIcon, PaperclipIcon, UploadIcon, UserIcon } from '
 import { useUploadTarget } from '@/components/examples/upload-target'
 import { FileUpload, useFileUpload } from '@/components/file-upload/file-upload'
 import { FileUploadChips, FileUploadGrid, FileUploadRows } from '@/components/file-upload/file-upload-lists'
+import { acceptFor, IMAGE_AND_PDF_TYPES } from '@/lib/file-types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -73,6 +74,7 @@ export function ReportForm() {
             <FileUpload.Root
               name={fields.attachments.name}
               getUploadTarget={uploadTarget('attachments')}
+              accept={acceptFor(IMAGE_AND_PDF_TYPES)}
               maxFiles={10}
               maxSize={20 * 1024 * 1024}
               onUploadingChange={trackUploading('attachments')}
@@ -82,7 +84,7 @@ export function ReportForm() {
                 <p>
                   <span className="font-medium text-foreground">Drop files here</span> or click to browse
                 </p>
-                <p className="text-xs">Up to 10 files, 20 MB each</p>
+                <p className="text-xs">Up to 10 images or PDFs, 20 MB each</p>
               </FileUpload.Dropzone>
               <FileUpload.Error />
               <FileUploadRows />
@@ -119,7 +121,7 @@ export function ReportForm() {
             <FileUpload.Root
               name={fields.notes.name}
               getUploadTarget={uploadTarget('notes')}
-              accept=".pdf,.txt,.md,application/pdf"
+              accept={acceptFor(IMAGE_AND_PDF_TYPES)}
               maxSize={5 * 1024 * 1024}
               onUploadingChange={trackUploading('notes')}
               className="items-start"
